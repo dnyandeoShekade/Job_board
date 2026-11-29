@@ -17,6 +17,8 @@ const { evaluateResumeStructure, classifyCandidateTier } = require("./frameworks
 const { calculateResumeQualityScore, calculateJobMatchScore } = require("./scoring/scoringEngine");
 const { generateAdvancedFeedback } = require("./feedback/feedbackGenerator");
 const { validateEvaluationPayload } = require("./schema/evaluationSchema");
+const { scanPromptSecurity } = require("./security/promptSecurityScanner");
+const { extractSectionAwareSkills } = require("./skills/skillExtractor");
 
 /**
  * Normalizes input text / object into a structured resume object
@@ -50,7 +52,8 @@ function normalizeResumeInput(resumeInput) {
   const text = String(resumeInput || "");
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
 
-  const skills = extractKeywords(text);
+  const skillAnalysis = extractSectionAwareSkills(text);
+  const skills = skillAnalysis.skillNames.length > 0 ? skillAnalysis.skillNames : extractKeywords(text);
   const bullets = lines.filter((l) => /^[•\-\*]/.test(l) || l.length > 30);
 
   return {
@@ -131,7 +134,12 @@ function evaluateResume(resumeInput, jobDescription = null) {
   // 4. Advanced Evidence-Based AI Feedback (Phase 3.3)
   const feedback = generateAdvancedFeedback(parsedResume, scoringResult);
 
-  // 5. Build Comprehensive Output according to Phase 3.4 schema
+  // 5. Prompt Security Audit & Section-Aware Skill Indexing
+  const rawTextContent = parsedResume.rawText || (typeof resumeInput === "string" ? resumeInput : "");
+  const securityAudit = scanPromptSecurity(rawTextContent);
+  const detailedSkillAnalysis = extractSectionAwareSkills(rawTextContent);
+
+  // 6. Build Comprehensive Output according to Phase 3.4 schema
   const detectedSkills = parsedResume.skills || [];
   const technicalSkills = detectedSkills.filter((s) => !/communication|leadership|teamwork|problem-solving/i.test(s));
   const softSkills = detectedSkills.filter((s) => /communication|leadership|teamwork|problem-solving/i.test(s));
@@ -142,9 +150,13 @@ function evaluateResume(resumeInput, jobDescription = null) {
     scoreBreakdown: scoringResult.scoreBreakdown,
     scoreExplanation: scoringResult.scoreExplanation,
     atsReadability,
+    securityAudit,
     detectedSkills,
     technicalSkills,
     softSkills,
+    detectedSkillsDetailed: detailedSkillAnalysis.detectedSkillsDetailed,
+    explicitSkills: detailedSkillAnalysis.explicitSkills,
+    contextualSkills: detailedSkillAnalysis.contextualSkills,
     candidateTier: tier,
     experienceAnalysis: parsedResume.workExperience.map((exp) => ({
       company: exp.company || "Company",

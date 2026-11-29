@@ -46,30 +46,32 @@ function improveExperienceBullet(bullet) {
 
   const trimmed = bullet.trim();
 
+  // Active rewrite preserving original nouns without hallucinating new claims:
+  let activeVersion = trimmed
+    .replace(/^responsible for\s+/i, "Orchestrated ")
+    .replace(/^duties included\s+/i, "Spearheaded ")
+    .replace(/^worked on\s+/i, "Engineered ")
+    .replace(/^assisted in\s+/i, "Collaborated on delivering ")
+    .replace(/^helped with\s+/i, "Co-developed ");
+
   if (car.isResponsibilityOnly) {
     frameworkUsed = "CAR Framework";
     identifiedProblem = "Passive responsibility phrasing ('Responsible for...') obscures your personal ownership.";
     whyNeedsImprovement = "Hiring teams scan for direct achievements rather than general job descriptions.";
+    suggestedRewrittenVersion = activeVersion;
 
-    // Active rewrite preserving original nouns:
-    const activeVerbReplacement = trimmed
-      .replace(/^responsible for\s+/i, "Orchestrated ")
-      .replace(/^duties included\s+/i, "Spearheaded ")
-      .replace(/^worked on\s+/i, "Engineered ")
-      .replace(/^assisted in\s+/i, "Collaborated on delivering ")
-      .replace(/^helped with\s+/i, "Co-developed ");
-
-    suggestedRewrittenVersion = activeVerbReplacement;
     if (!star.elements.result) {
-      additionalInformationNeeded = "What measurable outcome or improvement occurred upon completing this task?";
+      additionalInformationNeeded = "What measurable outcome or improvement occurred upon completing this task (e.g. latency reduced, users served, or efficiency gained)?";
       requiresUserConfirmation = true;
     }
   } else if (!star.elements.result) {
     frameworkUsed = "STAR Framework";
     identifiedProblem = "Missing Result: Bullet describes actions taken but stops before clarifying the outcome.";
     whyNeedsImprovement = "Without an outcome, reviewers cannot gauge the business or technical significance of the work.";
-    suggestedRewrittenVersion = `${trimmed}, optimizing system performance and workflow reliability.`;
-    additionalInformationNeeded = "Can you estimate the exact metric (e.g. latency change, percentage efficiency gained, or user impact)?";
+    // DO NOT hallucinate fake achievements like 'optimizing performance'
+    // Preserve honest candidate action and prompt for genuine metrics:
+    suggestedRewrittenVersion = activeVersion;
+    additionalInformationNeeded = "Can you provide the exact metric (e.g. latency change, percentage efficiency gained, or user impact)?";
     requiresUserConfirmation = true;
   } else if (atr.hasWeakVerb) {
     frameworkUsed = "Action + Task + Result Formula";
@@ -83,6 +85,7 @@ function improveExperienceBullet(bullet) {
     frameworkUsed = "XYZ Framework";
     identifiedProblem = "Accomplishment lacks quantitative measurement [Y].";
     whyNeedsImprovement = "Metrics validate the magnitude of your work for recruiters.";
+    suggestedRewrittenVersion = activeVersion;
     additionalInformationNeeded = "What metric best quantifies this result (e.g. percent saved, requests per second, hours reduced)?";
     requiresUserConfirmation = true;
   }
@@ -257,6 +260,68 @@ function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
     ]
   });
 
+  // Compile diverse, non-repetitive actionable recommendations across distinct resume dimensions
+  const dynamicSuggestions = [];
+
+  // 1. Metric / Quantifiable Impact Recommendation
+  if (!hasMetrics) {
+    dynamicSuggestions.push(
+      "Quantify your accomplishments using the Google XYZ formula (Accomplished [X] as measured by [Y] by doing [Z]). Add metrics like latency reduced, throughput handled, or active users."
+    );
+  } else {
+    const quantifiedCount = allBullets.filter((b) => /\b\d+(\.\d+)?%|\$\s*\d+|\b\d+\s*(ms|sec|k|m)\b/i.test(b)).length;
+    if (quantifiedCount < 3) {
+      dynamicSuggestions.push(
+        "Broaden quantitative metrics across all listed roles; currently only a fraction of experience statements include numerical verification."
+      );
+    }
+  }
+
+  // 2. Action Verb & Ownership Recommendation
+  if (weakExpBullets.some((b) => b.applicableFramework === "CAR Framework")) {
+    dynamicSuggestions.push(
+      "Replace passive job duties ('Responsible for...', 'Worked on...') with decisive leadership verbs ('Spearheaded', 'Architected', 'Orchestrated')."
+    );
+  }
+
+  // 3. Technical Skills Categorization Recommendation
+  if (skills.length < 8) {
+    dynamicSuggestions.push(
+      "Expand your technical keyword coverage: group competencies into clean categories (Languages, Frameworks, Cloud & DevOps, Databases) to optimize ATS indexing."
+    );
+  } else {
+    dynamicSuggestions.push(
+      "Group skills into distinct categories (e.g. Core Languages, Frontend/Backend Frameworks, Cloud Infrastructure) to improve recruiter readability."
+    );
+  }
+
+  // 4. Projects Recommendation
+  if (projects.length === 0) {
+    dynamicSuggestions.push(
+      "Add a dedicated 'Projects' section featuring 2-3 production-grade repositories with live demo links and architectural highlights."
+    );
+  } else if (projects.length === 1) {
+    dynamicSuggestions.push(
+      "Document a second portfolio project highlighting end-to-end full stack architecture, API design, and automated testing."
+    );
+  }
+
+  // 5. Professional Summary Recommendation
+  if (!parsedResume.summary || parsedResume.summary.trim().length < 30) {
+    dynamicSuggestions.push(
+      "Write a concise 2-3 sentence executive summary at the top outlining your core tech stack, years of experience, and primary domain strengths."
+    );
+  }
+
+  // 6. Contact & Online Profiles Recommendation
+  if (!parsedResume.contactInfo || !parsedResume.contactInfo.linkedin || !parsedResume.contactInfo.github) {
+    dynamicSuggestions.push(
+      "Include active GitHub and LinkedIn profile URLs in your header contact information for immediate recruiter verification."
+    );
+  }
+
+  const uniqueSuggestions = Array.from(new Set(dynamicSuggestions));
+
   return {
     strengths,
     weaknesses,
@@ -265,7 +330,9 @@ function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
     frameworkEvaluation,
     improvedExperience,
     improvedSummary,
-    improvementSuggestions: weaknesses.map((w) => w.suggestedRewrittenVersion).filter(Boolean)
+    improvementSuggestions: uniqueSuggestions.length > 0
+      ? uniqueSuggestions
+      : ["Maintain current high-standard achievement framing across all sections."]
   };
 }
 

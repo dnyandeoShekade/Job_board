@@ -249,6 +249,66 @@ function calculateResumeQualityScore(parsedResume = {}) {
 
   scoreBreakdown.grammarAndReadability.score = Math.max(2, grammarScore);
 
+  // ENRICH EVERY CATEGORY WITH EXPLICIT DEDUCTIONS, MISSING EVIDENCE & RECOMMENDATIONS
+  const CATEGORY_RECOMMENDATIONS = {
+    structureAndAts: (cat) => {
+      if (cat.score >= cat.maxScore) return ["Maintain clean single-column format and standard section headings for universal ATS compatibility."];
+      const recs = [];
+      if (cat.deductions.some(d => /heading/i.test(d))) recs.push("Rename non-standard headings to standard conventions ('Work Experience', 'Skills', 'Education').");
+      if (cat.deductions.some(d => /contact|phone|email/i.test(d))) recs.push("Ensure contact header includes valid email, telephone, and LinkedIn or GitHub profiles.");
+      if (cat.deductions.some(d => /date/i.test(d))) recs.push("Standardize date syntax across all entries to consistent MM/YYYY or Month Year formats.");
+      if (recs.length === 0) recs.push("Keep layout strictly single-column without background tables or floating text frames.");
+      return recs;
+    },
+    workExperience: (cat) => {
+      if (cat.score >= cat.maxScore) return ["Work experience statements demonstrate strong action verbs and verified outcomes."];
+      const recs = [];
+      if (cat.deductions.some(d => /passive|responsible for/i.test(d))) recs.push("Replace passive duty phrasing ('Responsible for...') with active leadership verbs ('Spearheaded', 'Architected', 'Orchestrated').");
+      if (cat.deductions.some(d => /result|outcome/i.test(d))) recs.push("Add measurable business or engineering outcomes to at least 2 experience bullets (e.g., latency reduced, users served, or efficiency gained).");
+      if (cat.deductions.some(d => /weak/i.test(d))) recs.push("Strengthen opening verbs with decisive action verbs like 'Engineered', 'Deployed', or 'Designed'.");
+      if (recs.length === 0) recs.push("Detail specific technical ownership and outcomes for each professional role.");
+      return recs;
+    },
+    technicalSkills: (cat) => {
+      if (cat.score >= cat.maxScore) return ["Robust technical repertoire covering core languages, frameworks, and developer tools."];
+      return [
+        "Group your technical skills into categorized buckets (Languages, Frameworks, Cloud & DevOps, Databases) and aim for 8+ verified competencies."
+      ];
+    },
+    projects: (cat) => {
+      if (cat.score >= cat.maxScore) return ["Multiple technical projects documented with clear architecture and technologies."];
+      return [
+        "Document at least 2 standalone technical projects detailing problem solved, architecture used, and live repository links."
+      ];
+    },
+    achievements: (cat) => {
+      if (cat.score >= cat.maxScore) return ["Strong quantitative impact adhering to Google XYZ formula standards."];
+      return [
+        "Incorporate the Google XYZ formula: Accomplished [X], as measured by [Y], by doing [Z]. Add metrics such as percentages, scale, or time saved."
+      ];
+    },
+    education: (cat) => {
+      if (cat.score >= cat.maxScore) return ["Educational background and credentials clearly documented."];
+      return [
+        "Clearly list degree title, field of study, university name, and graduation year in an explicit Education section."
+      ];
+    },
+    grammarAndReadability: (cat) => {
+      if (cat.score >= cat.maxScore) return ["Clean typography, standard bullet points, and appropriate document length."];
+      return [
+        "Review text for uniform bullet formatting (•), fix punctuation inconsistencies, and maintain optimal word count (350-800 words)."
+      ];
+    }
+  };
+
+  for (const [key, cat] of Object.entries(scoreBreakdown)) {
+    cat.pointsDeducted = Math.max(0, cat.maxScore - cat.score);
+    cat.missingEvidence = (cat.deductions && cat.deductions.length > 0)
+      ? [...cat.deductions]
+      : ["All standard criteria satisfied; zero deductions in this category."];
+    cat.recommendations = CATEGORY_RECOMMENDATIONS[key] ? CATEGORY_RECOMMENDATIONS[key](cat) : ["Maintain current standards."];
+  }
+
   // DETERMINISTIC TOTAL CALCULATION (Sums individual category scores)
   const overallScore = Object.values(scoreBreakdown).reduce(
     (acc, category) => acc + category.score,

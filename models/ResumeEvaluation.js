@@ -35,49 +35,14 @@ const ResumeEvaluationSchema = new mongoose.Schema(
       max: 100,
     },
     scoreBreakdown: {
-      structureAndAts: {
-        score: Number,
-        maxScore: Number,
-        evidence: [String],
-        deductions: [String],
-      },
-      workExperience: {
-        score: Number,
-        maxScore: Number,
-        evidence: [String],
-        deductions: [String],
-      },
-      technicalSkills: {
-        score: Number,
-        maxScore: Number,
-        evidence: [String],
-        deductions: [String],
-      },
-      projects: {
-        score: Number,
-        maxScore: Number,
-        evidence: [String],
-        deductions: [String],
-      },
-      achievements: {
-        score: Number,
-        maxScore: Number,
-        evidence: [String],
-        deductions: [String],
-      },
-      education: {
-        score: Number,
-        maxScore: Number,
-        evidence: [String],
-        deductions: [String],
-      },
-      grammarAndReadability: {
-        score: Number,
-        maxScore: Number,
-        evidence: [String],
-        deductions: [String],
-      },
+      type: mongoose.Schema.Types.Mixed,
     },
+    securityAudit: {
+      type: mongoose.Schema.Types.Mixed,
+    },
+    detectedSkillsDetailed: [mongoose.Schema.Types.Mixed],
+    explicitSkills: [String],
+    contextualSkills: [String],
     scoreExplanation: {
       type: String,
       required: true,
