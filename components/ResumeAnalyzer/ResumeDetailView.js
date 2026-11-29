@@ -19,6 +19,7 @@ import AtsComplianceCard from "./AtsComplianceCard";
 import BulletComparisonCard from "./BulletComparisonCard";
 import JobMatchCard from "./JobMatchCard";
 import FrameworksFeedbackCard from "./FrameworksFeedbackCard";
+import SecurityAuditCard from "./SecurityAuditCard";
 
 export default function ResumeDetailView({ evaluation = null, onAnalyzeAnother }) {
   if (!evaluation) {
@@ -200,6 +201,9 @@ export default function ResumeDetailView({ evaluation = null, onAnalyzeAnother }
         </div>
       </div>
 
+      {/* Security & Integrity Shield Card */}
+      <SecurityAuditCard securityAudit={evaluation.securityAudit} />
+
       {/* Main Analysis Grid (Side-by-side on desktop) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Left Column: Job Match (if present) OR ATS Compliance */}
@@ -230,6 +234,9 @@ export default function ResumeDetailView({ evaluation = null, onAnalyzeAnother }
         additionalQuestions={evaluation.additionalQuestions}
         technicalSkills={evaluation.technicalSkills || evaluation.detectedSkills}
         softSkills={evaluation.softSkills}
+        detectedSkillsDetailed={evaluation.detectedSkillsDetailed}
+        explicitSkills={evaluation.explicitSkills}
+        contextualSkills={evaluation.contextualSkills}
       />
     </div>
   );
