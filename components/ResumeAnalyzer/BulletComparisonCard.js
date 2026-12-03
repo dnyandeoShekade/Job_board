@@ -6,13 +6,22 @@ import { Check, Copy, Sparkles, AlertCircle, HelpCircle } from "lucide-react";
 export default function BulletComparisonCard({ improvedExperience = [] }) {
   const [copiedIdx, setCopiedIdx] = useState(null);
 
-  if (!improvedExperience || improvedExperience.length === 0) {
+  // Filter out any accidental no-op rewrites where originalText === improvedText
+  const meaningfulRewrites = (improvedExperience || []).filter(
+    (item) =>
+      item &&
+      item.originalText &&
+      item.improvedText &&
+      item.originalText.trim().toLowerCase() !== item.improvedText.trim().toLowerCase()
+  );
+
+  if (meaningfulRewrites.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm text-center py-10">
-        <Sparkles className="w-8 h-8 text-indigo-400 mx-auto mb-2" />
-        <h4 className="text-sm font-semibold text-slate-700">No Bullet Rewrites Required</h4>
+        <Sparkles className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+        <h4 className="text-sm font-semibold text-slate-800">No Bullet Rewrites Required</h4>
         <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-          Your experience bullets already demonstrate strong action verbs and measurable outcomes according to STAR/CAR frameworks.
+          Your extracted work and project bullets already use strong action verbs and clear outcomes.
         </p>
       </div>
     );
@@ -66,12 +75,12 @@ export default function BulletComparisonCard({ improvedExperience = [] }) {
         </div>
 
         <span className="text-xs font-semibold px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200/60 rounded-full self-start sm:self-auto">
-          {improvedExperience.length} Bullet Suggestions
+          {meaningfulRewrites.length} Bullet Suggestion{meaningfulRewrites.length > 1 ? "s" : ""}
         </span>
       </div>
 
       <div className="space-y-4">
-        {improvedExperience.map((item, idx) => {
+        {meaningfulRewrites.map((item, idx) => {
           const badge = getFrameworkBadge(item.frameworkUsed || item.applicableFramework);
           const isCopied = copiedIdx === idx;
 
@@ -133,6 +142,21 @@ export default function BulletComparisonCard({ improvedExperience = [] }) {
                   <div className="text-xs text-slate-900 font-medium bg-emerald-50/50 border border-emerald-200/80 rounded-lg p-2.5 leading-relaxed">
                     {item.improvedText}
                   </div>
+                  {Array.isArray(item.alternatives) && item.alternatives.length > 1 && (
+                    <div className="mt-1.5 space-y-1">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                        Alternative Phrasings
+                      </span>
+                      {item.alternatives.slice(1, 3).map((alt, altIdx) => (
+                        <div
+                          key={altIdx}
+                          className="text-[11px] text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                        >
+                          {alt}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Missing Evidence / Questions Tags */}

@@ -37,7 +37,7 @@ export default function ScoreBreakdownCard({ scoreBreakdown = {} }) {
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
       <div>
         <div className="flex items-center justify-between mb-3.5">
           <div className="flex items-center gap-2">

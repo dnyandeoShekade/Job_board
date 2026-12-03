@@ -39,6 +39,8 @@ export default function AtsComplianceCard({ atsReadability = {} }) {
         name: c.criterion.replace(/^\d+\.\s*/, ""),
         status: (c.status || "PASS").toLowerCase(),
         evidence: c.observation || c.evidence || "",
+        reason: c.reason || "",
+        suggestedCorrection: c.suggestedCorrection || "",
       }))
     : atsReadability.pillars || defaultPillars;
 
@@ -81,8 +83,8 @@ export default function AtsComplianceCard({ atsReadability = {} }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200/60 text-xs font-bold text-indigo-700 shrink-0">
-          <span>{totalScore} / 20 pts</span>
+        <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200/60 text-[11px] font-bold text-indigo-700 shrink-0" title="Feeds directly into Structure & ATS in the 100-pt Breakdown">
+          <span>Structure & ATS: {totalScore}/20</span>
         </div>
       </div>
 
@@ -207,9 +209,19 @@ export default function AtsComplianceCard({ atsReadability = {} }) {
                 <span className="text-xs font-semibold text-slate-800 block truncate">
                   {idx + 1}. {pillar.name}
                 </span>
-                <p className="text-[10px] text-slate-600 line-clamp-2 mt-0.5 leading-snug">
+                <p className="text-[10px] text-slate-600 mt-0.5 leading-snug">
                   {pillar.evidence || "Passed standard criteria"}
                 </p>
+                {pillar.status !== "pass" && pillar.reason && (
+                  <p className="text-[10px] text-amber-800 mt-0.5 leading-snug">
+                    <strong>Reason:</strong> {pillar.reason}
+                  </p>
+                )}
+                {pillar.status !== "pass" && pillar.suggestedCorrection && (
+                  <p className="text-[10px] text-indigo-700 font-medium mt-0.5 leading-snug">
+                    <strong>Fix:</strong> {pillar.suggestedCorrection}
+                  </p>
+                )}
               </div>
 
               <span

@@ -66,7 +66,7 @@ export default function Footer() {
                   <span className="text-white font-extrabold text-lg">J</span>
                 </div>
                 <h3 className="text-2xl font-extrabold tracking-tight">
-                  JobSportal
+                  JobSphere
                 </h3>
               </div>
               <p className="text-gray-400 text-sm mb-6 max-w-sm leading-relaxed font-medium">
@@ -183,19 +183,19 @@ export default function Footer() {
               <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400 shrink-0">
                 <FaPhone className="w-3.5 h-3.5" />
               </div>
-              <span>+91 98765 43210</span>
+              <span>AI Career Support • 24/7</span>
             </div>
             <div className="flex items-center gap-3 text-gray-400 text-sm font-medium">
               <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-400 shrink-0">
                 <FaEnvelope className="w-3.5 h-3.5" />
               </div>
-              <span>info@JobSportal.com</span>
+              <span>support@jobsphere.ai</span>
             </div>
             <div className="flex items-center gap-3 text-gray-400 text-sm font-medium">
               <div className="w-8 h-8 rounded-lg bg-pink-500/10 flex items-center justify-center text-pink-400 shrink-0">
                 <FaMapMarkerAlt className="w-3.5 h-3.5" />
               </div>
-              <span>123 Business Street, Bangalore, India</span>
+              <span>Remote-First • Global Talent Network</span>
             </div>
           </div>
         </motion.div>
@@ -203,7 +203,7 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="border-t border-white/10 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-gray-500 text-sm font-medium">
-            © {new Date().getFullYear()} JobSportal. All rights reserved.
+            © {new Date().getFullYear()} JobSphere. All rights reserved.
           </p>
           <div className="flex gap-6">
             <a

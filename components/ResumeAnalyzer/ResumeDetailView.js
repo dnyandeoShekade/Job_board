@@ -62,8 +62,12 @@ export default function ResumeDetailView({ evaluation = null, onAnalyzeAnother }
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (score / 100) * circumference;
 
+  const hasCriticalGap =
+    (evaluation.scoreBreakdown?.achievements?.score ?? 10) <= 3 ||
+    (evaluation.scoreBreakdown?.workExperience?.score ?? 25) <= 10;
+
   const getScoreTheme = (val) => {
-    if (val >= 80) {
+    if (val >= 80 && !hasCriticalGap) {
       return {
         stroke: "#10b981",
         badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -75,7 +79,7 @@ export default function ResumeDetailView({ evaluation = null, onAnalyzeAnother }
       return {
         stroke: "#4f46e5",
         badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
-        status: "Good - Minor Enhancements Suggested",
+        status: hasCriticalGap ? "Good Foundation - Key Improvements Needed" : "Good - Minor Enhancements Suggested",
         icon: ShieldCheck,
       };
     }
@@ -205,7 +209,7 @@ export default function ResumeDetailView({ evaluation = null, onAnalyzeAnother }
       <SecurityAuditCard securityAudit={evaluation.securityAudit} />
 
       {/* Main Analysis Grid (Side-by-side on desktop) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {/* Left Column: Job Match (if present) OR ATS Compliance */}
         {evaluation.jobMatch ? (
           <JobMatchCard jobMatch={evaluation.jobMatch} />
