@@ -1,101 +1,155 @@
 /**
- * Advanced Evidence-Based Feedback Generator (Phase 3.3)
- * 
- * Generates structured, framework-aligned feedback for every identified weakness:
- * 1. originalText
- * 2. identifiedProblem
- * 3. applicableFramework (STAR, CAR, XYZ, or ATS)
- * 4. whyNeedsImprovement
- * 5. suggestedRewrittenVersion
- * 6. additionalInformationNeeded (from candidate, if any)
- * 
- * Separate feedback provided for:
- * - Work experience
- * - Technical skills
- * - Projects
- * - Professional summary
- * - Achievements
- * - Formatting
- * 
- * STRICT SAFEGUARD:
- * Preserves factual accuracy. Never invents technologies, metrics, percentages,
- * or employers. If data is missing, generates targeted candidate questions.
+ * Advanced Evidence-Based Feedback Generator
+ *
+ * Responsibilities:
+ * - Context-aware Bullet Point Rewriter (skips contact info, titles, career prefs, and no-op rewrites)
+ * - Verified Professional Summary Generator (2-4 lines, zero contact details or invented claims)
+ * - Context-specific, non-duplicate Clarifying Questions
+ * - Conditional, structured Actionable Recommendations ({ section, problem, whyItMatters, recommendation })
  */
 
 const { evaluateStarBullet } = require("../frameworks/starEvaluator");
 const { evaluateCarItem } = require("../frameworks/carEvaluator");
 const { evaluateActionTaskResultBullet } = require("../frameworks/actionVerbEvaluator");
 const { evaluateXyzStatement } = require("../frameworks/xyzEvaluator");
+const { CONTENT_CATEGORIES, METRIC_PATTERN, classifyContentLine } = require("../parser/resumeParser");
+
+const VERB_TEST_REGEX = /\b(built|developed|engineered|created|implemented|designed|architected|integrated|led|optimized|reduced|improved|achieved|delivered|deployed|managed|maintained|worked|assisted|helped|responsible|orchestrated|spearheaded|collaborated|automated|migrated|tested|configured|launched|scaled|refactored|analyzed|streamlined|established|mentored)\b/i;
+
+const WEAK_VERB_UPGRADES = {
+  worked: "Engineered",
+  helped: "Collaborated on",
+  assisted: "Supported and delivered",
+  handled: "Managed",
+  did: "Executed",
+  made: "Built",
+  used: "Leveraged",
+  maintained: "Maintained and enhanced",
+  created: "Architected and built",
+  built: "Engineered",
+  developed: "Designed and developed"
+};
 
 /**
- * Transforms a weak work experience bullet point into an improved version
- * using STAR/CAR/Action+Task+Result without fabricating facts.
+ * Checks whether a candidate line is eligible for bullet rewriting.
  */
-function improveExperienceBullet(bullet) {
-  const star = evaluateStarBullet(bullet);
-  const car = evaluateCarItem(bullet);
-  const atr = evaluateActionTaskResultBullet(bullet);
-  const xyz = evaluateXyzStatement(bullet);
+function isEligibleBullet(text = "", section = "experience") {
+  const trimmed = String(text || "").trim();
+  if (trimmed.length < 20 || trimmed.length > 350) return false;
 
-  let frameworkUsed = "Action + Task + Result Formula";
+  const category = classifyContentLine(trimmed, section);
+  if (
+    category === CONTENT_CATEGORIES.CONTACT ||
+    category === CONTENT_CATEGORIES.CAREER_PREFERENCE ||
+    category === CONTENT_CATEGORIES.EDUCATION_CERT ||
+    category === CONTENT_CATEGORIES.SKILLS
+  ) {
+    return false;
+  }
+
+  // Must contain a verb (avoid rewriting bare job titles or noun fragments)
+  if (!VERB_TEST_REGEX.test(trimmed)) return false;
+
+  return true;
+}
+
+/**
+ * Generates up to 3 honest, non-fabricated rewrite alternatives for a single eligible bullet.
+ */
+function improveExperienceBullet(bullet, section = "experience") {
+  const trimmed = String(bullet || "").trim();
+  if (!isEligibleBullet(trimmed, section)) {
+    return null;
+  }
+
+  const star = evaluateStarBullet(trimmed);
+  const car = evaluateCarItem(trimmed);
+  const atr = evaluateActionTaskResultBullet(trimmed);
+  const xyz = evaluateXyzStatement(trimmed);
+  const hasMetric = METRIC_PATTERN.test(trimmed);
+
+  let frameworkUsed = "STAR Framework";
   let identifiedProblem = "";
   let whyNeedsImprovement = "";
-  let suggestedRewrittenVersion = bullet;
   let additionalInformationNeeded = null;
   let requiresUserConfirmation = false;
+  const alternatives = [];
 
-  const trimmed = bullet.trim();
-
-  // Active rewrite preserving original nouns without hallucinating new claims:
-  let activeVersion = trimmed
-    .replace(/^responsible for\s+/i, "Orchestrated ")
-    .replace(/^duties included\s+/i, "Spearheaded ")
-    .replace(/^worked on\s+/i, "Engineered ")
-    .replace(/^assisted in\s+/i, "Collaborated on delivering ")
-    .replace(/^helped with\s+/i, "Co-developed ");
-
+  // 1. Passive responsibility phrasing ("Responsible for...", "Duties included...")
   if (car.isResponsibilityOnly) {
     frameworkUsed = "CAR Framework";
-    identifiedProblem = "Passive responsibility phrasing ('Responsible for...') obscures your personal ownership.";
-    whyNeedsImprovement = "Hiring teams scan for direct achievements rather than general job descriptions.";
-    suggestedRewrittenVersion = activeVersion;
+    identifiedProblem = "Passive responsibility phrasing obscures your personal ownership and technical contribution.";
+    whyNeedsImprovement = "Recruiters scan for direct ownership and concrete engineering actions rather than generic duty lists.";
 
-    if (!star.elements.result) {
-      additionalInformationNeeded = "What measurable outcome or improvement occurred upon completing this task (e.g. latency reduced, users served, or efficiency gained)?";
+    const ownershipVersion = trimmed
+      .replace(/^responsible for\s+/i, "Owned and delivered ")
+      .replace(/^duties included\s+/i, "Executed ")
+      .replace(/^worked on\s+/i, "Engineered ")
+      .replace(/^assisted in\s+/i, "Collaborated on delivering ")
+      .replace(/^helped with\s+/i, "Co-developed ");
+
+    const capitalized = ownershipVersion.charAt(0).toUpperCase() + ownershipVersion.slice(1);
+    alternatives.push(capitalized);
+
+    if (!hasMetric) {
+      alternatives.push(`${capitalized.replace(/\.$/, "")}, resulting in [add verified impact/metric].`);
+      additionalInformationNeeded = "What concrete feature did you own, and what measurable outcome resulted from this work?";
       requiresUserConfirmation = true;
     }
-  } else if (!star.elements.result) {
-    frameworkUsed = "STAR Framework";
-    identifiedProblem = "Missing Result: Bullet describes actions taken but stops before clarifying the outcome.";
-    whyNeedsImprovement = "Without an outcome, reviewers cannot gauge the business or technical significance of the work.";
-    // DO NOT hallucinate fake achievements like 'optimizing performance'
-    // Preserve honest candidate action and prompt for genuine metrics:
-    suggestedRewrittenVersion = activeVersion;
-    additionalInformationNeeded = "Can you provide the exact metric (e.g. latency change, percentage efficiency gained, or user impact)?";
-    requiresUserConfirmation = true;
   } else if (atr.hasWeakVerb) {
     frameworkUsed = "Action + Task + Result Formula";
-    identifiedProblem = `Weak initial verb ('${atr.openingWord}').`;
-    whyNeedsImprovement = "Strong action verbs immediately signal leadership and technical proficiency.";
-    suggestedRewrittenVersion = trimmed.replace(
-      new RegExp(`^${atr.openingWord}\\b`, "i"),
-      "Implemented"
-    );
-  } else if (!xyz.hasY_metric) {
-    frameworkUsed = "XYZ Framework";
-    identifiedProblem = "Accomplishment lacks quantitative measurement [Y].";
-    whyNeedsImprovement = "Metrics validate the magnitude of your work for recruiters.";
-    suggestedRewrittenVersion = activeVersion;
-    additionalInformationNeeded = "What metric best quantifies this result (e.g. percent saved, requests per second, hours reduced)?";
+    identifiedProblem = `Weak opening verb ('${atr.openingWord}') understates your engineering ownership.`;
+    whyNeedsImprovement = "Strong action verbs immediately signal technical leadership and initiative.";
+
+    const replacement = WEAK_VERB_UPGRADES[atr.openingWord.toLowerCase()] || "Implemented";
+    const upgraded = trimmed.replace(new RegExp(`^${atr.openingWord}\\b`, "i"), replacement);
+    alternatives.push(upgraded);
+
+    if (!hasMetric) {
+      alternatives.push(`${upgraded.replace(/\.$/, "")}, achieving [add verified metric or outcome].`);
+      additionalInformationNeeded = "Do you have a real performance, reliability, or adoption metric for this task?";
+      requiresUserConfirmation = true;
+    }
+  } else if (!hasMetric && !star.elements.result) {
+    frameworkUsed = section === "projects" ? "XYZ Framework" : "STAR Framework";
+    identifiedProblem = "Describes the technical action but omits the outcome or scope.";
+    whyNeedsImprovement = "Clarifying why the feature mattered or its real scale helps reviewers assess impact.";
+
+    const firstWord = trimmed.split(/\s+/)[0].replace(/[^a-zA-Z]/g, "").toLowerCase();
+    const strongerVerb = WEAK_VERB_UPGRADES[firstWord];
+    const cleanBase = trimmed.replace(/\.$/, "");
+
+    if (strongerVerb && strongerVerb.toLowerCase() !== firstWord) {
+      alternatives.push(cleanBase.replace(new RegExp(`^${firstWord}\\b`, "i"), strongerVerb) + ".");
+    }
+    alternatives.push(`${cleanBase} — [specify verified outcome, scale, or user impact].`);
+
+    additionalInformationNeeded = section === "projects"
+      ? "What problem did this project feature solve, and did you measure any performance or user outcome?"
+      : "Can you share the real outcome or scale of this work (without estimating)?";
     requiresUserConfirmation = true;
+  } else {
+    // Already has strong verb AND verified metric/result -> no rewrite needed!
+    return null;
+  }
+
+  // Deduplicate and drop any alternative identical to originalText
+  const uniqueAlts = Array.from(new Set(alternatives))
+    .filter((alt) => alt && alt.trim().toLowerCase() !== trimmed.toLowerCase())
+    .slice(0, 3);
+
+  if (uniqueAlts.length === 0) {
+    return null;
   }
 
   return {
     originalText: trimmed,
-    identifiedProblem: identifiedProblem || "Can be strengthened with clearer metrics and impact.",
+    identifiedProblem,
     applicableFramework: frameworkUsed,
-    whyNeedsImprovement: whyNeedsImprovement || "Structuring via established frameworks increases recruiter engagement.",
-    improvedText: suggestedRewrittenVersion,
+    frameworkUsed,
+    whyNeedsImprovement,
+    improvedText: uniqueAlts[0],
+    alternatives: uniqueAlts,
     missingEvidence: additionalInformationNeeded ? [additionalInformationNeeded] : [],
     additionalInformationNeeded,
     requiresUserConfirmation
@@ -103,45 +157,273 @@ function improveExperienceBullet(bullet) {
 }
 
 /**
- * Generates categorized feedback across all resume dimensions
- * @param {object} parsedResume 
- * @param {object} scoringResult 
- * @returns {object} Categorized feedback and suggestions
+ * Generates a clean 2-4 line professional summary from verified resume data only.
+ * Never includes contact details, location, job preferences, or invented claims.
  */
-function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
+function generateVerifiedProfessionalSummary(parsedResume = {}, detailedSkills = []) {
+  const workExp = parsedResume.workExperience || [];
+  const projects = parsedResume.projects || [];
+  const rawSkills = parsedResume.skills || [];
+
+  // Determine actual role/specialization
+  const primaryRole = (workExp[0]?.title && workExp[0].title !== "Role" && workExp[0].title !== "Developer")
+    ? workExp[0].title
+    : (rawSkills.some((s) => /react|next/i.test(s)) && rawSkills.some((s) => /node|express|mongo|postgres/i.test(s)))
+      ? "Full-Stack Developer"
+      : rawSkills.some((s) => /react|next|vue|angular|css/i.test(s))
+        ? "Frontend Developer"
+        : rawSkills.some((s) => /node|python|java|sql|express/i.test(s))
+          ? "Backend / Software Developer"
+          : "Software Developer";
+
+  // Verified experience phrase (never invent years!)
+  const years = Number(parsedResume.yearsOfExperience || 0);
+  const expPhrase = workExp.length > 0 && years >= 1
+    ? `with ${years}+ years of hands-on experience`
+    : projects.length > 0
+      ? `with practical experience building ${projects.length} technical project${projects.length > 1 ? "s" : ""}`
+      : "with foundational software development skills";
+
+  // Prioritize verified skills (Work Proven -> Project Proven -> Explicitly Listed)
+  const prioritizedSkills = detailedSkills.length > 0
+    ? [
+        ...detailedSkills.filter((s) => s.verificationStatus === "Work Experience Proven"),
+        ...detailedSkills.filter((s) => s.verificationStatus === "Project Proven"),
+        ...detailedSkills.filter((s) => s.verificationStatus === "Explicitly Listed")
+      ].map((s) => s.name)
+    : rawSkills;
+
+  const topSkills = Array.from(new Set(prioritizedSkills)).slice(0, 6);
+  const skillsSentence = topSkills.length > 0
+    ? ` Core technical proficiencies include ${topSkills.join(", ")}.`
+    : "";
+
+  const projectNames = projects
+    .map((p) => p.name)
+    .filter((n) => n && n !== "Technical Project")
+    .slice(0, 2);
+
+  const projectSentence = projectNames.length > 0
+    ? ` Demonstrated end-to-end implementation across projects such as ${projectNames.join(" and ")}.`
+    : "";
+
+  return `${primaryRole} ${expPhrase} in designing and delivering reliable web and software solutions.${skillsSentence}${projectSentence}`.trim();
+}
+
+/**
+ * Generates categorized, context-aware, non-duplicate clarifying questions.
+ */
+function buildClarifyingQuestions(parsedResume = {}, detailedSkills = [], improvedExperience = []) {
+  const questions = [];
+  const seenQuestions = new Set();
+
+  const addQuestion = (category, context, question) => {
+    const norm = question.trim().toLowerCase();
+    if (seenQuestions.has(norm)) return;
+    seenQuestions.add(norm);
+    questions.push({ category, context, question });
+  };
+
+  // 1. Work Experience questions (max 2)
+  const expBullets = (parsedResume.workExperience || []).flatMap((e) => e.bullets || []);
+  const unquantifiedExp = expBullets.filter((b) => isEligibleBullet(b, "experience") && !METRIC_PATTERN.test(b));
+  if (expBullets.length === 0 && (parsedResume.workExperience || []).length > 0) {
+    addQuestion(
+      "Work Experience",
+      "Work Experience Section",
+      "What specific features did you independently develop, and what were your core technical responsibilities?"
+    );
+  } else if (unquantifiedExp.length > 0) {
+    addQuestion(
+      "Measurable Achievements",
+      unquantifiedExp[0],
+      "Do you have actual performance, latency, or efficiency metrics for this work?"
+    );
+    if (unquantifiedExp.length > 1) {
+      addQuestion(
+        "Work Experience",
+        unquantifiedExp[1],
+        "What was your individual technical contribution compared to the rest of the team?"
+      );
+    }
+  }
+
+  // 2. Project Description questions (max 2)
+  const projects = parsedResume.projects || [];
+  if (projects.length > 0) {
+    const sparseProject = projects.find((p) => (p.bullets || []).length <= 1);
+    if (sparseProject) {
+      addQuestion(
+        "Project Description",
+        sparseProject.name || "Projects",
+        `For "${sparseProject.name || "your project"}", what problem does it solve, which technologies did you implement, and what key features did you build?`
+      );
+    }
+    const projectWithoutMetrics = projects.find((p) => !(p.bullets || []).some((b) => METRIC_PATTERN.test(b)));
+    if (projectWithoutMetrics) {
+      addQuestion(
+        "Project Description",
+        projectWithoutMetrics.name || "Projects",
+        `Did you implement any performance optimizations, Lighthouse/test benchmarks, or scalability improvements in "${projectWithoutMetrics.name || "this project"}"?`
+      );
+    }
+  }
+
+  // 3. Technical Skills verification questions (max 1)
+  const listedOnlySkills = detailedSkills.filter((s) => s.verificationStatus === "Explicitly Listed").map((s) => s.name);
+  if (listedOnlySkills.length > 0) {
+    const sample = listedOnlySkills.slice(0, 3).join(", ");
+    addQuestion(
+      "Technical Skills",
+      `Listed-only skills: ${sample}`,
+      `Where have you applied ${sample} in real work or projects? Provide a concrete example so they can be verified.`
+    );
+  }
+
+  return questions.slice(0, 5);
+}
+
+/**
+ * Generates conditional, non-repetitive, structured Actionable Recommendations.
+ */
+function buildConditionalRecommendations(parsedResume = {}, scoringResult = {}, detailedSkills = []) {
+  const recommendations = [];
+  const projects = parsedResume.projects || [];
+  const skills = parsedResume.skills || [];
+  const experienceBullets = (parsedResume.workExperience || []).flatMap((e) => e.bullets || []);
+  const projectBullets = projects.flatMap((p) => p.bullets || []);
+  const allBullets = [...experienceBullets, ...projectBullets];
+
+  const quantifiedCount = allBullets.filter((b) => METRIC_PATTERN.test(b)).length;
+  const listedOnlyCount = detailedSkills.filter((s) => s.verificationStatus === "Explicitly Listed").length;
+
+  // 1. Contact Info (only if missing)
+  if (!parsedResume.contactInfo?.linkedin) {
+    recommendations.push({
+      section: "Contact Information",
+      problem: "LinkedIn profile URL was not detected in the resume header.",
+      whyItMatters: "Recruiters and ATS systems routinely cross-check LinkedIn profiles to verify work history.",
+      recommendation: "Add your full LinkedIn URL (linkedin.com/in/your-handle) to the top contact line."
+    });
+  }
+
+  // 2. Work Experience ownership / contribution
+  if (experienceBullets.length === 0 && (parsedResume.workExperience || []).length > 0) {
+    recommendations.push({
+      section: "Work Experience",
+      problem: "Work roles are listed without detailed responsibility or achievement bullets.",
+      whyItMatters: "Hiring managers need concrete evidence of what features you built and owned.",
+      recommendation: "Add 3–5 bullet points per role explaining the features you developed, architecture decisions, and your individual contribution."
+    });
+  } else if ((scoringResult.scoreBreakdown?.workExperience?.deductions || []).some((d) => /passive|responsible for/i.test(d))) {
+    recommendations.push({
+      section: "Work Experience",
+      problem: "Some experience bullets use passive duty phrasing ('Responsible for...') instead of active ownership.",
+      whyItMatters: "Passive phrasing hides your personal engineering contribution.",
+      recommendation: "Rewrite duty-based bullets to start with strong action verbs explaining which features you developed and delivered."
+    });
+  }
+
+  // 3. Metrics (ONLY if fewer than 2 quantified bullets actually found!)
+  if (quantifiedCount < 2 && allBullets.length > 0) {
+    recommendations.push({
+      section: "Measurable Achievements",
+      problem: `Only ${quantifiedCount} bullet(s) include concrete quantitative metrics.`,
+      whyItMatters: "Verified numbers (latency, test coverage, users, load time) substantiate engineering impact.",
+      recommendation: "Where genuine metrics exist, add real measurements (e.g., API latency reduction, Lighthouse scores, or user volume) without estimating."
+    });
+  }
+
+  // 4. Projects (ONLY if < 2 projects OR projects lack technical depth)
+  if (projects.length === 0) {
+    recommendations.push({
+      section: "Projects",
+      problem: "No dedicated Projects section was detected.",
+      whyItMatters: "Projects prove hands-on architecture and implementation fluency.",
+      recommendation: "Add 2–3 technical projects detailing the problem solved, tech stack, APIs/database design, and your individual contribution."
+    });
+  } else if (projects.length === 1) {
+    recommendations.push({
+      section: "Projects",
+      problem: "Only 1 project is documented.",
+      whyItMatters: "Multiple projects demonstrate breadth across frontend, backend, and deployment.",
+      recommendation: "Add a second project describing the architecture, core features, APIs, and database usage."
+    });
+  } else if (projects.some((p) => (p.bullets || []).length === 0)) {
+    recommendations.push({
+      section: "Projects",
+      problem: "One or more projects lack detailed implementation bullets.",
+      whyItMatters: "Project titles alone do not explain technical complexity or your role.",
+      recommendation: "Describe the architecture, important features, APIs, database usage, and your individual contribution for each project."
+    });
+  }
+
+  // 5. Skills verification (ONLY if skills are sparse OR many listed skills have no Work/Project proof)
+  if (skills.length < 6) {
+    recommendations.push({
+      section: "Technical Skills",
+      problem: `Only ${skills.length} technical skills were detected.`,
+      whyItMatters: "ATS keyword filters rely on explicit coverage of languages, frameworks, and tools.",
+      recommendation: "Group your verified skills into clear categories (Languages, Frameworks, Databases, Cloud/Tools)."
+    });
+  } else if (listedOnlyCount > 5) {
+    recommendations.push({
+      section: "Technical Skills",
+      problem: `${listedOnlyCount} listed skills do not appear in your Work Experience or Project bullets.`,
+      whyItMatters: "Unverified keyword lists carry less weight than skills demonstrated in real implementations.",
+      recommendation: "Reference your most important listed skills directly inside your Work Experience or Project bullets to prove hands-on usage."
+    });
+  }
+
+  // 6. Professional Summary (only if missing or brief)
+  if (!parsedResume.summary || parsedResume.summary.trim().length < 30) {
+    recommendations.push({
+      section: "Professional Summary",
+      problem: "Professional summary is missing or too brief.",
+      whyItMatters: "A 2–4 line summary immediately frames your specialization and verified stack for recruiters.",
+      recommendation: "Add a concise 2–4 line summary at the top highlighting your role, verified core technologies, and project/work focus."
+    });
+  }
+
+  return recommendations;
+}
+
+/**
+ * Generates categorized feedback across all resume dimensions.
+ */
+function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}, detailedSkillAnalysis = null) {
   const weaknesses = [];
   const strengths = [];
   const missingInformation = [];
-  const additionalQuestions = [];
   const frameworkEvaluation = [];
+
+  const detailedSkills = detailedSkillAnalysis?.detectedSkillsDetailed || [];
 
   const experienceBullets = (parsedResume.workExperience || [])
     .flatMap((exp) => exp.bullets || (exp.description ? [exp.description] : []));
-
   const projectBullets = (parsedResume.projects || [])
     .flatMap((proj) => proj.bullets || (proj.description ? [proj.description] : []));
 
-  // 1. Work Experience Feedback
-  const improvedExperience = experienceBullets.map(improveExperienceBullet);
-  const weakExpBullets = improvedExperience.filter(
-    (b) => b.identifiedProblem && b.requiresUserConfirmation
-  );
+  // 1. Context-Aware Bullet Point Rewrites (only eligible bullets with real improvements)
+  const expRewrites = experienceBullets
+    .map((b) => improveExperienceBullet(b, "experience"))
+    .filter(Boolean);
+  const projRewrites = projectBullets
+    .map((b) => improveExperienceBullet(b, "projects"))
+    .filter(Boolean);
 
-  weakExpBullets.forEach((item) => {
-    weaknesses.push({
-      category: "Work Experience",
-      originalText: item.originalText,
-      identifiedProblem: item.identifiedProblem,
-      applicableFramework: item.applicableFramework,
-      whyNeedsImprovement: item.whyNeedsImprovement,
-      suggestedRewrittenVersion: item.improvedText,
-      additionalInformationNeeded: item.additionalInformationNeeded
-    });
+  const improvedExperience = [...expRewrites, ...projRewrites].slice(0, 6);
 
-    if (item.additionalInformationNeeded) {
-      additionalQuestions.push({
-        context: item.originalText,
-        question: item.additionalInformationNeeded
+  improvedExperience.forEach((item) => {
+    if (item.requiresUserConfirmation) {
+      weaknesses.push({
+        category: "Work Experience",
+        originalText: item.originalText,
+        identifiedProblem: item.identifiedProblem,
+        applicableFramework: item.applicableFramework,
+        whyNeedsImprovement: item.whyNeedsImprovement,
+        suggestedRewrittenVersion: item.improvedText,
+        additionalInformationNeeded: item.additionalInformationNeeded
       });
     }
   });
@@ -151,7 +433,7 @@ function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
   if (skills.length >= 8) {
     strengths.push({
       category: "Technical Skills",
-      observation: `Diverse skill stack identified with ${skills.length} recognized technical competencies.`
+      observation: `Strong technical breadth with ${skills.length} recognized skills across your stack.`
     });
   } else {
     weaknesses.push({
@@ -159,9 +441,9 @@ function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
       originalText: skills.join(", ") || "(Empty)",
       identifiedProblem: "Low technical keyword density.",
       applicableFramework: "ATS Framework",
-      whyNeedsImprovement: "ATS filters evaluate keyword matches for core languages, frameworks, and developer tools.",
-      suggestedRewrittenVersion: "Group your skills into categories: Languages (e.g. JavaScript, Python), Frameworks (e.g. React, Node.js), Databases (e.g. MongoDB, PostgreSQL), Tools (e.g. Git, Docker).",
-      additionalInformationNeeded: "Which development tools, libraries, or cloud providers have you used in recent projects?"
+      whyNeedsImprovement: "ATS filters evaluate keyword matches for core languages, frameworks, and tools.",
+      suggestedRewrittenVersion: "Group verified skills into Languages, Frameworks, Databases, and Cloud/Tools.",
+      additionalInformationNeeded: "Which tools, libraries, or databases have you used in real projects?"
     });
   }
 
@@ -170,7 +452,7 @@ function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
   if (projects.length > 0) {
     strengths.push({
       category: "Projects",
-      observation: `${projects.length} practical projects listed, providing concrete proof of capability.`
+      observation: `${projects.length} practical project${projects.length > 1 ? "s" : ""} documented, demonstrating hands-on engineering.`
     });
   } else {
     missingInformation.push({
@@ -180,42 +462,47 @@ function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
     });
   }
 
-  // 4. Professional Summary Feedback
-  let improvedSummary = parsedResume.summary || "";
-  if (!parsedResume.summary || parsedResume.summary.trim().length < 20) {
+  // 4. Verified Professional Summary (always clean, 2-4 lines, zero contact info)
+  const improvedSummary = generateVerifiedProfessionalSummary(parsedResume, detailedSkills);
+  if (parsedResume.summary && parsedResume.summary.trim().length >= 30) {
+    strengths.push({
+      category: "Professional Summary",
+      observation: "Dedicated Professional Summary establishes candidate specialization clearly."
+    });
+  } else {
     weaknesses.push({
       category: "Professional Summary",
       originalText: parsedResume.summary || "(None)",
       identifiedProblem: "Missing or overly brief professional summary.",
       applicableFramework: "ATS & Professional Structure",
-      whyNeedsImprovement: "A 2-3 sentence executive summary introduces your core tech stack, years of experience, and primary accomplishments.",
-      suggestedRewrittenVersion: "Passionate developer proficient in [Core Languages] and [Key Frameworks] with a track record of building responsive, scalable web applications.",
-      additionalInformationNeeded: "What is your primary tech stack and top domain of expertise?"
-    });
-  } else {
-    strengths.push({
-      category: "Professional Summary",
-      observation: "Well-formed professional summary establishes candidate profile immediately."
+      whyNeedsImprovement: "A 2-4 line summary introduces your specialization and core verified skills.",
+      suggestedRewrittenVersion: improvedSummary,
+      additionalInformationNeeded: "What is your primary specialization and core tech stack?"
     });
   }
 
   // 5. Achievements Feedback
-  const allBullets = [...experienceBullets, ...projectBullets];
-  const hasMetrics = allBullets.some((b) => /\b\d+%\b/.test(b));
-  if (!hasMetrics) {
+  const allBullets = [...experienceBullets, ...projectBullets, ...(parsedResume.achievements || [])];
+  const quantifiedCount = allBullets.filter((b) => METRIC_PATTERN.test(b)).length;
+  if (quantifiedCount >= 2) {
+    strengths.push({
+      category: "Achievements",
+      observation: `${quantifiedCount} bullet points include concrete quantitative metrics or benchmarks.`
+    });
+  } else {
     weaknesses.push({
       category: "Achievements",
-      originalText: "Resume text lacks numerical metrics.",
-      identifiedProblem: "No quantified results or scale markers found in experience statements.",
+      originalText: "Limited numerical metrics in experience/project bullets.",
+      identifiedProblem: "Few quantified results or scale markers found.",
       applicableFramework: "XYZ Achievement Framework",
       whyNeedsImprovement: "Quantified metrics provide objective credibility for candidate contributions.",
-      suggestedRewrittenVersion: "Frame accomplishments as: Accomplished [X], measured by [Y], by doing [Z].",
-      additionalInformationNeeded: "Can you provide numerical estimates for latency reduced, users served, or time saved?"
+      suggestedRewrittenVersion: "Frame accomplishments using real outcomes: Accomplished [X], measured by [Y], by doing [Z].",
+      additionalInformationNeeded: "Do you have verified metrics (e.g., latency, Lighthouse score, users)?"
     });
   }
 
-  // 6. Formatting & Structure Feedback
-  if (!parsedResume.contactInfo || !parsedResume.contactInfo.email || !parsedResume.contactInfo.phone) {
+  // 6. Contact Information Check
+  if (!parsedResume.contactInfo?.email || !parsedResume.contactInfo?.phone) {
     missingInformation.push({
       category: "Contact Information",
       detail: "Incomplete contact details (missing verified phone or email).",
@@ -227,100 +514,30 @@ function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
   frameworkEvaluation.push({
     frameworkName: "STAR Framework",
     evaluatedContent: "Work Experience & Project Descriptions",
-    identifiedIssues: weakExpBullets.filter((b) => b.applicableFramework === "STAR Framework").map((b) => b.identifiedProblem),
-    suggestions: [
-      "Ensure bullet points connect the technical action taken directly to the business or engineering result."
-    ]
+    identifiedIssues: improvedExperience.filter((b) => b.applicableFramework === "STAR Framework").map((b) => b.identifiedProblem),
+    suggestions: ["Connect technical actions directly to verified engineering or business outcomes."]
   });
-
   frameworkEvaluation.push({
     frameworkName: "CAR Framework",
     evaluatedContent: "Responsibility vs Accomplishment phrasing",
-    identifiedIssues: weakExpBullets.filter((b) => b.applicableFramework === "CAR Framework").map((b) => b.identifiedProblem),
-    suggestions: [
-      "Eliminate passive 'Responsible for' phrasing in favor of proactive accomplishment statements."
-    ]
+    identifiedIssues: improvedExperience.filter((b) => b.applicableFramework === "CAR Framework").map((b) => b.identifiedProblem),
+    suggestions: ["Replace passive 'Responsible for' phrasing with active ownership statements."]
   });
-
   frameworkEvaluation.push({
     frameworkName: "XYZ Framework",
     evaluatedContent: "Achievement Quantification",
-    identifiedIssues: hasMetrics ? [] : ["Absence of quantified percentages or operational numbers."],
-    suggestions: [
-      "Incorporate the Google XYZ formula: Accomplished [X], measured by [Y], by doing [Z]."
-    ]
+    identifiedIssues: quantifiedCount >= 2 ? [] : ["Limited quantified percentages or operational benchmarks."],
+    suggestions: ["Use Accomplished [X], measured by [Y], by doing [Z] where genuine metrics exist."]
   });
-
   frameworkEvaluation.push({
     frameworkName: "ATS Readability (10 Pillars)",
     evaluatedContent: "Formatting, headings, layout, and extractability",
     identifiedIssues: (scoringResult.scoreBreakdown?.structureAndAts?.deductions || []),
-    suggestions: [
-      "Maintain a single-column layout with standard headings to ensure seamless parsing across diverse ATS architectures."
-    ]
+    suggestions: ["Maintain a single-column layout with standard headings and complete contact links."]
   });
 
-  // Compile diverse, non-repetitive actionable recommendations across distinct resume dimensions
-  const dynamicSuggestions = [];
-
-  // 1. Metric / Quantifiable Impact Recommendation
-  if (!hasMetrics) {
-    dynamicSuggestions.push(
-      "Quantify your accomplishments using the Google XYZ formula (Accomplished [X] as measured by [Y] by doing [Z]). Add metrics like latency reduced, throughput handled, or active users."
-    );
-  } else {
-    const quantifiedCount = allBullets.filter((b) => /\b\d+(\.\d+)?%|\$\s*\d+|\b\d+\s*(ms|sec|k|m)\b/i.test(b)).length;
-    if (quantifiedCount < 3) {
-      dynamicSuggestions.push(
-        "Broaden quantitative metrics across all listed roles; currently only a fraction of experience statements include numerical verification."
-      );
-    }
-  }
-
-  // 2. Action Verb & Ownership Recommendation
-  if (weakExpBullets.some((b) => b.applicableFramework === "CAR Framework")) {
-    dynamicSuggestions.push(
-      "Replace passive job duties ('Responsible for...', 'Worked on...') with decisive leadership verbs ('Spearheaded', 'Architected', 'Orchestrated')."
-    );
-  }
-
-  // 3. Technical Skills Categorization Recommendation
-  if (skills.length < 8) {
-    dynamicSuggestions.push(
-      "Expand your technical keyword coverage: group competencies into clean categories (Languages, Frameworks, Cloud & DevOps, Databases) to optimize ATS indexing."
-    );
-  } else {
-    dynamicSuggestions.push(
-      "Group skills into distinct categories (e.g. Core Languages, Frontend/Backend Frameworks, Cloud Infrastructure) to improve recruiter readability."
-    );
-  }
-
-  // 4. Projects Recommendation
-  if (projects.length === 0) {
-    dynamicSuggestions.push(
-      "Add a dedicated 'Projects' section featuring 2-3 production-grade repositories with live demo links and architectural highlights."
-    );
-  } else if (projects.length === 1) {
-    dynamicSuggestions.push(
-      "Document a second portfolio project highlighting end-to-end full stack architecture, API design, and automated testing."
-    );
-  }
-
-  // 5. Professional Summary Recommendation
-  if (!parsedResume.summary || parsedResume.summary.trim().length < 30) {
-    dynamicSuggestions.push(
-      "Write a concise 2-3 sentence executive summary at the top outlining your core tech stack, years of experience, and primary domain strengths."
-    );
-  }
-
-  // 6. Contact & Online Profiles Recommendation
-  if (!parsedResume.contactInfo || !parsedResume.contactInfo.linkedin || !parsedResume.contactInfo.github) {
-    dynamicSuggestions.push(
-      "Include active GitHub and LinkedIn profile URLs in your header contact information for immediate recruiter verification."
-    );
-  }
-
-  const uniqueSuggestions = Array.from(new Set(dynamicSuggestions));
+  const additionalQuestions = buildClarifyingQuestions(parsedResume, detailedSkills, improvedExperience);
+  const improvementSuggestions = buildConditionalRecommendations(parsedResume, scoringResult, detailedSkills);
 
   return {
     strengths,
@@ -330,13 +547,12 @@ function generateAdvancedFeedback(parsedResume = {}, scoringResult = {}) {
     frameworkEvaluation,
     improvedExperience,
     improvedSummary,
-    improvementSuggestions: uniqueSuggestions.length > 0
-      ? uniqueSuggestions
-      : ["Maintain current high-standard achievement framing across all sections."]
+    improvementSuggestions
   };
 }
 
 module.exports = {
   improveExperienceBullet,
+  generateVerifiedProfessionalSummary,
   generateAdvancedFeedback
 };

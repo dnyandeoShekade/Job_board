@@ -181,19 +181,22 @@ function calculateResumeQualityScore(parsedResume = {}) {
   const xyzEval = evaluateXyzFramework(allBullets);
   let achievementScore = 0;
 
-  const quantifiedBulletsCount = allBullets.filter((b) => /\b\d+(\.\d+)?%|\$\s*\d+|\b\d+\s*(ms|sec|k|m)\b/i.test(b)).length;
+  const quantifiedBulletsCount = allBullets.filter((b) =>
+    /\b\d+(\.\d+)?\s*%|\$\s*\d+|\b\d+\s*\+\s*(clients|users|projects|apis|endpoints|k|m)?\b|\b\d+(\.\d+)?x\b|\b\d+\s*\/\s*100\b|\b\d+\s*(ms|sec|seconds|mins|hours|k|m)\b/i.test(b)
+  ).length;
 
-  if (xyzEval.completeXyzCount >= 2 || (xyzEval.completeXyzCount >= 1 && quantifiedBulletsCount >= 2)) {
+  if (xyzEval.completeXyzCount >= 2 || (xyzEval.completeXyzCount >= 1 && quantifiedBulletsCount >= 2) || quantifiedBulletsCount >= 3) {
     achievementScore = 10;
-    scoreBreakdown.achievements.evidence.push(`${xyzEval.completeXyzCount} statement(s) adhere to the full XYZ achievement standard with ${quantifiedBulletsCount} quantified metrics.`);
-  } else if (xyzEval.completeXyzCount === 1 || (parsedResume.achievements && parsedResume.achievements.length > 0)) {
+    scoreBreakdown.achievements.evidence.push(`${Math.max(xyzEval.completeXyzCount, quantifiedBulletsCount)} statement(s) demonstrate measurable impact with ${quantifiedBulletsCount} quantified metrics.`);
+  } else if (xyzEval.completeXyzCount === 1 || quantifiedBulletsCount >= 1 || (parsedResume.achievements && parsedResume.achievements.length > 0)) {
     achievementScore = 7;
-    scoreBreakdown.achievements.evidence.push("Measurable achievements present, with room for additional quantified metrics.");
+    scoreBreakdown.achievements.evidence.push(`${quantifiedBulletsCount || 1} measurable achievement(s) present, with room for additional quantified metrics.`);
+    scoreBreakdown.achievements.deductions.push("Fewer than 2-3 bullets quantify concrete engineering or business outcomes.");
   } else if (allBullets.some((b) => /\b\d+(\.\d+)?%/.test(b))) {
     achievementScore = 5;
     scoreBreakdown.achievements.deductions.push("Limited measurable metrics found in work descriptions.");
   } else {
-    achievementScore = isFresher ? 4 : 2;
+    achievementScore = isFresher ? 5 : 2;
     scoreBreakdown.achievements.deductions.push(
       "No quantitative metrics or clear achievement statements found (percentages, time saved, scale)."
     );
@@ -306,7 +309,11 @@ function calculateResumeQualityScore(parsedResume = {}) {
     cat.missingEvidence = (cat.deductions && cat.deductions.length > 0)
       ? [...cat.deductions]
       : ["All standard criteria satisfied; zero deductions in this category."];
+    cat.reasonForDeduction = cat.pointsDeducted > 0
+      ? (cat.deductions && cat.deductions.length > 0 ? cat.deductions.join(" ") : `Scored ${cat.score}/${cat.maxScore} based on extracted evidence depth.`)
+      : "No deductions — full category evidence verified.";
     cat.recommendations = CATEGORY_RECOMMENDATIONS[key] ? CATEGORY_RECOMMENDATIONS[key](cat) : ["Maintain current standards."];
+    cat.actionableImprovement = cat.recommendations[0] || "Maintain current standards.";
   }
 
   // DETERMINISTIC TOTAL CALCULATION (Sums individual category scores)

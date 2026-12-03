@@ -19,6 +19,7 @@ const { generateAdvancedFeedback } = require("./feedback/feedbackGenerator");
 const { validateEvaluationPayload } = require("./schema/evaluationSchema");
 const { scanPromptSecurity } = require("./security/promptSecurityScanner");
 const { extractSectionAwareSkills } = require("./skills/skillExtractor");
+const { parseRawResumeText } = require("./parser/resumeParser");
 
 /**
  * Normalizes input text / object into a structured resume object
@@ -48,48 +49,8 @@ function normalizeResumeInput(resumeInput) {
     };
   }
 
-  // If input is raw plain text string:
-  const text = String(resumeInput || "");
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-
-  const skillAnalysis = extractSectionAwareSkills(text);
-  const skills = skillAnalysis.skillNames.length > 0 ? skillAnalysis.skillNames : extractKeywords(text);
-  const bullets = lines.filter((l) => /^[•\-\*]/.test(l) || l.length > 30);
-
-  return {
-    rawText: text,
-    candidateName: lines[0] || "Candidate",
-    contactInfo: {
-      email: text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)?.[0] || null,
-      phone: text.match(/(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/)?.[0] || null
-    },
-    summary: lines.find((l) => l.length > 50 && !/^[•\-\*]/.test(l)) || "",
-    skills,
-    workExperience: [
-      {
-        company: "Company",
-        title: "Developer",
-        bullets: bullets.slice(0, 5)
-      }
-    ],
-    projects: [
-      {
-        name: "Technical Project",
-        bullets: bullets.slice(5, 8)
-      }
-    ],
-    education: [
-      {
-        degree: text.match(/bachelor|master|b\.tech|degree|diploma/i)?.[0] || "Degree",
-        school: "University"
-      }
-    ],
-    certifications: [],
-    achievements: [],
-    yearsOfExperience: text.match(/(\d+)\+?\s*years?\s*(of)?\s*experience/i)?.[1] || 1,
-    layout: "single-column",
-    detectedHeadings: ["Experience", "Skills", "Education", "Projects"]
-  };
+  // Raw plain text string -> full section-aware PDF parser & content classifier
+  return parseRawResumeText(String(resumeInput || ""));
 }
 
 function extractKeywords(text = "") {
@@ -127,17 +88,17 @@ function evaluateResume(resumeInput, jobDescription = null) {
   const xyzEval = evaluateXyzFramework([...experienceBullets, ...projectBullets]);
   const atsReadability = evaluateAtsReadability(parsedResume);
 
-  // 3. Deterministic Scoring Engine (Phase 3.2)
+  // 3. Prompt Security Audit & Section-Aware Skill Indexing
+  const rawTextContent = parsedResume.rawText || (typeof resumeInput === "string" ? resumeInput : "");
+  const securityAudit = scanPromptSecurity(rawTextContent);
+  const detailedSkillAnalysis = extractSectionAwareSkills(rawTextContent, parsedResume.skills);
+
+  // 4. Deterministic Scoring Engine (Phase 3.2)
   const scoringResult = calculateResumeQualityScore(parsedResume);
   const jobMatchResult = jobDescription ? calculateJobMatchScore(parsedResume, jobDescription) : null;
 
-  // 4. Advanced Evidence-Based AI Feedback (Phase 3.3)
-  const feedback = generateAdvancedFeedback(parsedResume, scoringResult);
-
-  // 5. Prompt Security Audit & Section-Aware Skill Indexing
-  const rawTextContent = parsedResume.rawText || (typeof resumeInput === "string" ? resumeInput : "");
-  const securityAudit = scanPromptSecurity(rawTextContent);
-  const detailedSkillAnalysis = extractSectionAwareSkills(rawTextContent);
+  // 5. Advanced Evidence-Based AI Feedback (Phase 3.3)
+  const feedback = generateAdvancedFeedback(parsedResume, scoringResult, detailedSkillAnalysis);
 
   // 6. Build Comprehensive Output according to Phase 3.4 schema
   const detectedSkills = parsedResume.skills || [];

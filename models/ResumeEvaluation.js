@@ -60,7 +60,7 @@ const ResumeEvaluationSchema = new mongoose.Schema(
     strengths: [mongoose.Schema.Types.Mixed],
     weaknesses: [mongoose.Schema.Types.Mixed],
     missingInformation: [mongoose.Schema.Types.Mixed],
-    improvementSuggestions: [String],
+    improvementSuggestions: [mongoose.Schema.Types.Mixed],
     frameworkEvaluation: [
       {
         frameworkName: String,
@@ -74,6 +74,7 @@ const ResumeEvaluationSchema = new mongoose.Schema(
       {
         originalText: String,
         improvedText: String,
+        alternatives: [String],
         frameworkUsed: String,
         missingEvidence: [String],
         requiresUserConfirmation: Boolean,
@@ -81,6 +82,7 @@ const ResumeEvaluationSchema = new mongoose.Schema(
     ],
     additionalQuestions: [
       {
+        category: String,
         context: String,
         question: String,
       },
