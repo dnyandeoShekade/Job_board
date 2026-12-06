@@ -16,7 +16,9 @@ require("dotenv").config(); //Loads secret variables from .env file.
 const app = express(); //Creates Express application.
 app.set("trust proxy", 1);
 
-connectDB(); //connect database
+if (require.main === module) {
+  connectDB(); //connect database
+}
 
 // Security Headers
 app.use(
@@ -123,6 +125,10 @@ app.get("/health", (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+module.exports = app;

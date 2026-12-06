@@ -1,5 +1,7 @@
 # JobSphere Backend (`job-portal-server`)
 
+![Backend CI](https://github.com/dnyandeoShekade/Job_board/actions/workflows/ci.yml/badge.svg?branch=restore-working-version)
+
 Express 5 + MongoDB + Google Gemini SDK backend powering the **JobSphere** Job Portal, Career Intelligence, and AI Resume Analyzer.
 
 ## Core Modules

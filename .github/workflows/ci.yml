@@ -1,0 +1,29 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [restore-working-version, master, main]
+  pull_request:
+    branches: [restore-working-version, master, main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit & supertest integration tests
+        run: npm test
+        env:
+          JWT_SECRET: ci_test_jwt_secret_key
+          NODE_ENV: test
