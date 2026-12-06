@@ -33,6 +33,7 @@ const extractTextFromPdf = async (filePath) => {
  * Handles both JSON payload (raw text) and multipart/form-data (file upload).
  */
 const analyzeSkillGapHandler = async (req, res) => {
+  const uploadedFilePath = req.file ? req.file.path : null;
   try {
     let resumeText = req.body.resumeText || "";
     const jobDescription = req.body.jobDescription || "";
@@ -49,6 +50,8 @@ const analyzeSkillGapHandler = async (req, res) => {
           success: false,
           message: "Failed to extract text from the uploaded PDF resume: " + fileErr.message,
         });
+      } finally {
+        fs.promises.unlink(uploadedFilePath).catch(() => {});
       }
     }
 

@@ -31,11 +31,17 @@ const extractTextFromPdf = async (filePath) => {
   throw new Error("Compatible PDF parser interface not found.");
 };
 
+const cleanupTempFile = (filePath) => {
+  if (!filePath) return;
+  fs.promises.unlink(filePath).catch(() => {});
+};
+
 /**
  * Evaluates an uploaded PDF resume file.
  * POST /api/resume/evaluate-file
  */
 const evaluateFileHandler = async (req, res) => {
+  const uploadedFilePath = req.file ? req.file.path : null;
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -43,13 +49,6 @@ const evaluateFileHandler = async (req, res) => {
         message: "PDF resume file is required. Please upload a .pdf document.",
       });
     }
-
-    console.log("=== UPLOAD DEBUG ===");
-    console.log("Filename:", req.file.originalname);
-    console.log("MIME type:", req.file.mimetype);
-    console.log("File size:", req.file.size, "bytes");
-    console.log("Buffer path:", req.file.path);
-    console.log("=== END UPLOAD DEBUG ===");
 
     const filePath = req.file.path;
     const originalFilename = req.file.originalname;
@@ -113,6 +112,8 @@ const evaluateFileHandler = async (req, res) => {
       message: "Error processing resume file.",
       error: error.message,
     });
+  } finally {
+    cleanupTempFile(uploadedFilePath);
   }
 };
 

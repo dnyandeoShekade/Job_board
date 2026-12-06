@@ -4,7 +4,8 @@ const path = require("path");
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, "uploads/resumes"),
   filename: (req, file, cb) => {
-    cb(null, `${Date.now()}-${file.originalname}`);
+    const safeName = path.basename(file.originalname).replace(/[^a-zA-Z0-9._-]/g, "_");
+    cb(null, `${Date.now()}-${safeName}`);
   },
 });
 
