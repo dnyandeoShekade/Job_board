@@ -16,6 +16,10 @@ export function formatApplication(application) {
     appliedDate: application.appliedDate || application.createdAt || "",
     resumeFile: application.resumeFile || application.resume || "",
     coverLetter: application.coverLetter || "",
+    aiMatchScore: application.aiMatchScore ?? null,
+    resumeQualityScore: application.resumeQualityScore ?? null,
+    matchedSkills: application.matchedSkills || [],
+    missingSkills: application.missingSkills || [],
   };
 }
 
@@ -58,10 +62,10 @@ export async function getMyApplications() {
 // Alias for getUserApplications - same functionality
 export const getUserApplications = getMyApplications;
 
-export async function getAllApplications() {
+export async function getAllApplications(sort = "aiMatch") {
   const token = localStorage.getItem("token");
 
-  return apiClient("/applications", {
+  return apiClient(`/applications?sort=${encodeURIComponent(sort)}`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,

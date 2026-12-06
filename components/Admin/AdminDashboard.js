@@ -180,8 +180,30 @@ export default function AdminDashboard({ data }) {
         ) : (
           <div className="space-y-3">
             {recentApplications.map((application) => (
-              <div key={application._id}>
-                {application.applicant}
+              <div
+                key={application._id || application.id}
+                className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200/70 rounded-xl"
+              >
+                <div>
+                  <p className="text-sm font-bold text-slate-900">
+                    {application.applicant || application.fullName || "Candidate"}
+                  </p>
+                  {application.jobTitle && (
+                    <p className="text-xs text-slate-500">{application.jobTitle}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {typeof application.aiMatchScore === "number" && (
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      AI Match: {application.aiMatchScore}%
+                    </span>
+                  )}
+                  {application.status && (
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white text-slate-700 border border-slate-200">
+                      {application.status}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>
