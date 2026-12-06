@@ -1,5 +1,7 @@
 # JobSphere Frontend (`Job_board`)
 
+![Frontend CI](https://github.com/dnyandeoShekade/Job_board/actions/workflows/ci.yml/badge.svg?branch=master)
+
 Next.js 16 + React 19 + Tailwind CSS v4 frontend for the **JobSphere** AI Job Portal & Career Intelligence Platform.
 
 **Live Deployment:** https://job-board-two-blush.vercel.app/
