@@ -1,5 +1,32 @@
+const fs = require("fs");
 const Application = require("../models/Application");
 const Job = require("../models/Job");
+const { evaluateResume } = require("../services/resumeEvaluation/resumeEvaluationEngine");
+
+const extractPdfTextSafe = async (filePath) => {
+  try {
+    const pdfParsePkg = require("pdf-parse");
+    const dataBuffer = fs.readFileSync(filePath);
+    if (typeof pdfParsePkg === "function") {
+      const pdfData = await pdfParsePkg(dataBuffer);
+      return pdfData.text || "";
+    }
+    if (pdfParsePkg.PDFParse) {
+      const parser = new pdfParsePkg.PDFParse({ data: dataBuffer });
+      try {
+        const result = await parser.getText();
+        return result.text || "";
+      } finally {
+        if (typeof parser.destroy === "function") {
+          await parser.destroy().catch(() => {});
+        }
+      }
+    }
+  } catch {
+    return "";
+  }
+  return "";
+};
 
 // Then rest of your code...
 // Apply for jobs and manage applications.
@@ -41,9 +68,11 @@ const applyJob = async (req, res) => {
 };
 const getAllApplications = async (req, res) => {
   try {
+    const sortByAi = req.query.sort === "aiMatch";
     const applications = await Application.find()
       .populate("userId")
-      .populate("jobId");
+      .populate("jobId")
+      .sort(sortByAi ? { aiMatchScore: -1, createdAt: -1 } : { createdAt: -1 });
 
     res.status(200).json({
       success: true,
@@ -162,6 +191,30 @@ const submitApplication = async (req, res) => {
       });
     }
 
+    // Compute deterministic AI Job Match Score against the target job
+    let aiMatchScore = null;
+    let resumeQualityScore = null;
+    let matchedSkills = [];
+    let missingSkills = [];
+
+    const extractedText = await extractPdfTextSafe(resumePath);
+    if (extractedText && extractedText.trim().length >= 20) {
+      try {
+        const evaluation = evaluateResume(extractedText, {
+          description: job.description,
+          requiredSkills: Array.isArray(job.requirements) ? job.requirements : [],
+        });
+        resumeQualityScore = evaluation.overallScore ?? null;
+        if (evaluation.jobMatch) {
+          aiMatchScore = evaluation.jobMatch.jobMatchScore ?? null;
+          matchedSkills = evaluation.jobMatch.matchBreakdown?.skillAlignment?.matchedSkills || [];
+          missingSkills = evaluation.jobMatch.matchBreakdown?.skillAlignment?.missingSkills || [];
+        }
+      } catch {
+        // Non-blocking: application proceeds even if evaluation fails
+      }
+    }
+
     // Create application
     const application = await Application.create({
       userId,
@@ -172,6 +225,10 @@ const submitApplication = async (req, res) => {
       coverLetter: coverLetter || "",
       resume: resumePath,
       status: "Applied",
+      aiMatchScore,
+      resumeQualityScore,
+      matchedSkills,
+      missingSkills,
     });
 
     console.log("✅ Application created successfully");

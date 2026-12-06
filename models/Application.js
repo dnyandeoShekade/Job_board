@@ -36,6 +36,26 @@ const ApplicationSchema = new mongoose.Schema(
       enum: ["Applied", "Reviewed", "Rejected", "Selected"],
       default: "Applied",
     },
+    aiMatchScore: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: null,
+    },
+    resumeQualityScore: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: null,
+    },
+    matchedSkills: {
+      type: [String],
+      default: [],
+    },
+    missingSkills: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: true,

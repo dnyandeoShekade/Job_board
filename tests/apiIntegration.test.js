@@ -65,6 +65,13 @@ test("API Integration & Security Middleware Suite (Supertest)", async (t) => {
     assert.equal(evalRes.status, 401);
   });
 
+  await t.test("GET /api-docs.json returns OpenAPI 3.0 specification", async () => {
+    const res = await request(app).get("/api-docs.json");
+    assert.equal(res.status, 200);
+    assert.equal(res.body.openapi, "3.0.3");
+    assert.ok(res.body.paths["/api/resume/evaluate"]);
+  });
+
   await t.test("POST /api/jobs rejects unauthenticated job creation with 401", async () => {
     const res = await request(app)
       .post("/api/jobs")

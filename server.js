@@ -10,6 +10,7 @@ const applicationRoutes = require("./routes/applicationRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const resumeRoutes = require("./routes/resumeRoutes");
 const careerIntelligenceRoutes = require("./routes/careerIntelligenceRoutes");
+const openApiSpec = require("./docs/openapi");
 
 require("dotenv").config(); //Loads secret variables from .env file.
 
@@ -106,6 +107,10 @@ app.use("/api/career-intelligence", aiLimiter, careerIntelligenceRoutes);
 // Health check and root route
 app.get("/", (req, res) => {
   res.send("job portal Backend Running");
+});
+
+app.get("/api-docs.json", (req, res) => {
+  res.json(openApiSpec);
 });
 
 app.get("/health", (req, res) => {
